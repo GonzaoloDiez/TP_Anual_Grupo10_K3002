@@ -1,0 +1,112 @@
+# Stack local de observabilidad para el servicio de notificaciones.
+# Levantar:  docker compose -f docker-compose-monitoring.yml up -d --build
+# Nota: si ya usan docker-compose-demo.yml con MailHog, bajenlo antes (puerto 8025).
+services:
+
+  notificaciones:
+    build: .
+    container_name: notificaciones
+    restart: unless-stopped
+    labels:
+      - autoheal=true
+    ports:
+      - "8083:8083"            # API. El puerto 9091 (actuator) NO se publica.
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # Base de datos (el postgres de abajo)
+      DB_HOST: postgres
+      DB_NAME: notificaciones
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      # Observabilidad: Actuator en puerto interno 9091 (no se publica), prometheus expuesto, trazas a Zipkin
+      MANAGEMENT_PORT: "9091"
+      EXPOSED_ENDPOINTS: health,info,prometheus
+      HEALTH_DETAILS: always
+      TRACING_SAMPLING: "1.0"
+      ZIPKIN_URL: http://zipkin:9411
+      AUTH_SERVER_URL: http://host.docker.internal:8080   # Keycloak/servicio de autenticacion
+      # Valores de mentira: los envios van a FALLAR, lo que sirve para demostrar metricas de error.
+      BREVO_API_KEY: dummy
+      BREVO_SENDER_EMAIL: demo@donatrack.local
+      TWILIO_ACCOUNT_SID: dummy
+      TWILIO_AUTH_TOKEN: dummy
+      TWILIO_PHONE_NUMBER: "+10000000000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      # wget ya viene en Alpine (busybox): no hace falta instalar curl. Liveness, no health general.
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9091/actuator/health/liveness > /dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres
+    environment:
+      POSTGRES_DB: notificaciones
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d notificaciones"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  autoheal:
+    image: willfarrell/autoheal
+    restart: always
+    environment:
+      AUTOHEAL_CONTAINER_LABEL: autoheal
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  prometheus:
+    image: prom/prometheus
+    volumes:
+      - ./config/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./config/alerting-rules.yml:/etc/prometheus/alerting-rules.yml:ro
+    ports:
+      - "9090:9090"
+
+  alertmanager:
+    image: prom/alertmanager
+    volumes:
+      - ./config/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    ports:
+      - "9093:9093"
+
+  mailhog:                      # SMTP de pruebas: aca llegan los mails de alerta
+    image: mailhog/mailhog
+    ports:
+      - "8025:8025"
+
+  grafana:
+    image: grafana/grafana
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: cambiar-esta-clave
+    volumes:
+      - ./grafana/datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
+    ports:
+      - "3000:3000"
+
+  zipkin:
+    image: openzipkin/zipkin
+    ports:
+      - "9411:9411"
+
+  # --- Logs (opcional / extra) ---
+  loki:
+    image: grafana/loki
+    ports:
+      - "3100:3100"
+
+  alloy:
+    image: grafana/alloy
+    command: run --server.http.listen-addr=0.0.0.0:12345 /etc/alloy/config.alloy
+    volumes:
+      - ./config/alloy.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock

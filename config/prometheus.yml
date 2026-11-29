@@ -1,0 +1,23 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alerting-rules.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager:9093']
+
+scrape_configs:
+  - job_name: notificaciones
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['notificaciones:9091']     # puerto de management, solo dentro de la red de Docker
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Para sumar los otros servicios: un target por servicio (donaciones:9091, logistica:9091, ...)

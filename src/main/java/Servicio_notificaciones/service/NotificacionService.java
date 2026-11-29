@@ -9,6 +9,8 @@ import Servicio_notificaciones.dominio.Notificacion;
 import Servicio_notificaciones.repository.DestinatarioRepository;
 import Servicio_notificaciones.repository.NotificacionRepository;
 import Servicio_notificaciones.strategy.INotificador;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -27,16 +29,19 @@ public class NotificacionService {
   private final NotificacionRepository repository;
   private final DestinatarioRepository destinatarioRepository;
   private final Map<MedioNotificacion, INotificador> canales;
+  private final MeterRegistry meterRegistry;   // NUEVO
 
   public NotificacionService(
       NotificacionRepository repository,
       DestinatarioRepository destinatarioRepository,
-      List<INotificador> canales
+      List<INotificador> canales,
+      MeterRegistry meterRegistry              // NUEVO
   ) {
     this.repository = repository;
     this.destinatarioRepository = destinatarioRepository;
     this.canales = canales.stream()
         .collect(Collectors.toMap(INotificador::medio, Function.identity()));
+    this.meterRegistry = meterRegistry;
   }
 
   public Notificacion enviar(NotificacionRequestDTO notificacionRequest) {
@@ -58,6 +63,11 @@ public class NotificacionService {
 
     repository.save(notificacion);
 
+    // NUEVO: el Timer mide la duracion del envio al proveedor (Brevo/Twilio) y, por ser un Timer,
+    // tambien cuenta cuantos envios hubo, separados por medio y resultado (ok | error).
+    Timer.Sample muestra = Timer.start(meterRegistry);
+    String resultado = "ok";
+
     try {
       INotificador notificador = canales.get(notificacionRequest.getMedioNotificacion());
 
@@ -68,15 +78,23 @@ public class NotificacionService {
 
       notificador.enviar(notificacion);
       notificacion.marcarCompletada();
-      log.info("Notificación {} enviada correctamente por {} a {}",
-          notificacion.getId(), notificacion.getMedioNotificacion(),
-          notificacion.getDestinatario().getNombre());
+      // CAMBIO: ya no se loguea el nombre del destinatario (dato personal); alcanza con el id.
+      log.info("Notificación {} enviada correctamente por {}",
+          notificacion.getId(), notificacion.getMedioNotificacion());
 
     } catch (Exception e) {
+      resultado = "error";
       String causaRaiz = NestedExceptionUtils.getMostSpecificCause(e).getMessage();
       log.error("Falló el envío de la notificación {} por {}: {}",
           notificacion.getId(), notificacion.getMedioNotificacion(), causaRaiz, e);
       notificacion.marcarFallida(causaRaiz);
+    } finally {
+      muestra.stop(Timer.builder("notificaciones.envio.duracion")
+          .description("Duración del envío al proveedor externo")
+          .tag("medio", notificacionRequest.getMedioNotificacion().name())
+          .tag("resultado", resultado)
+          .publishPercentileHistogram()
+          .register(meterRegistry));
     }
 
     repository.save(notificacion);
@@ -104,9 +122,12 @@ public class NotificacionService {
     MedioNotificacion medio = request.getMedioNotificacion();
 
     boolean contactoValido = switch (medio) {
-      case EMAIL -> request.getDestinatario().getEmail() != null && !request.getDestinatario().getEmail().isBlank();
-      case SMS -> request.getDestinatario().getTelefono() != null && !request.getDestinatario().getTelefono().isBlank();
-      case WHATSAPP -> request.getDestinatario().getWhatsapp() != null && !request.getDestinatario().getWhatsapp().isBlank();
+      case EMAIL -> request.getDestinatario().getEmail() != null
+          && !request.getDestinatario().getEmail().isBlank();
+      case SMS -> request.getDestinatario().getTelefono() != null
+          && !request.getDestinatario().getTelefono().isBlank();
+      case WHATSAPP -> request.getDestinatario().getWhatsapp() != null
+          && !request.getDestinatario().getWhatsapp().isBlank();
     };
 
     if (!contactoValido) {

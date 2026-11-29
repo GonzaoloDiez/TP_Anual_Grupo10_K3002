@@ -1,0 +1,30 @@
+COMO USAR
+=========
+Este contenido tiene la MISMA estructura de carpetas que tu proyecto "notificaciones".
+Copia todo encima de tu proyecto (reemplazando los archivos que ya existen).
+
+REEMPLAZAN archivos existentes (ya incluyen todos los cambios, no hay que fusionar nada):
+  pom.xml
+  render.yaml
+  src/main/resources/application.properties
+  (application-prod, -demo y -metrics.properties YA NO EXISTEN: BORRARLOS del proyecto)
+  src/main/java/Servicio_notificaciones/config/SecurityConfig.java
+  src/main/java/Servicio_notificaciones/service/NotificacionService.java
+  src/main/java/Servicio_notificaciones/strategy/NotificadorWhatsapp.java
+  src/test/java/Servicio_notificaciones/service/NotificacionServiceTest.java
+
+SON NUEVOS:
+  src/main/java/Servicio_notificaciones/config/RateLimitFilter.java
+  docker-compose-monitoring.yml
+  config/   (prometheus, alertas, alertmanager, alloy)
+  grafana/  (datasources)
+
+NO CAMBIA: Dockerfile (se incluye igual que el original, solo por comodidad).
+
+PARA PROBAR EN LOCAL:
+  docker compose -f docker-compose-monitoring.yml up -d --build
+  Prometheus http://localhost:9090 | Grafana http://localhost:3000 (admin / cambiar-esta-clave)
+  Zipkin http://localhost:9411 | Alertmanager http://localhost:9093 | MailHog http://localhost:8025
+
+IMPORTANTE: no se pudo compilar en el entorno donde se generaron.
+Compilen con "mvn clean package" y corran los tests.

@@ -3,6 +3,8 @@ package Servicio_notificaciones.strategy;
 import Servicio_notificaciones.dominio.*;
 import Servicio_notificaciones.dominio.MedioNotificacion;
 import Servicio_notificaciones.dominio.Notificacion;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.client.RestTemplateBuilder;
 import org.springframework.http.*;
@@ -24,7 +26,7 @@ public class NotificadorEmail implements INotificador {
   private final String apiKey;
   private final String remitenteEmail;
   private final String remitenteNombre;
-
+  private static final Logger log = LoggerFactory.getLogger(NotificadorEmail.class);
   public NotificadorEmail(
       RestTemplateBuilder restTemplateBuilder,
       @Value("${brevo.api.url}") String apiUrl,
@@ -50,6 +52,7 @@ public class NotificadorEmail implements INotificador {
 
   @Override
   public void enviar(Notificacion notificacion) {
+    log.info("[ENVIO MAIL] LLega notificacion={}", notificacion.getId());
     Destinatario destinatario = notificacion.getDestinatario();
 
     BrevoEmailRequest request = new BrevoEmailRequest(
@@ -85,13 +88,16 @@ public class NotificadorEmail implements INotificador {
           );
 
       if (!respuesta.getStatusCode().is2xxSuccessful()) {
-        throw new IllegalStateException(
+          log.error("[ENVIO MAIL] Brevo respondió con estado " + respuesta.getStatusCode());
+          throw new IllegalStateException(
             "Brevo respondió con estado "
                 + respuesta.getStatusCode()
         );
       }
+      log.info("[ENVIO MAIL] Notificacion {} enviado a {}", notificacion.getId(),notificacion.getDestinatario().getEmail());
 
     } catch (RestClientResponseException e) {
+        log.error("[ENVIO MAIL] Brevo rechazó el envío. HTTP " + e.getStatusCode());
       throw new IllegalStateException(
           "Brevo rechazó el envío. HTTP "
               + e.getStatusCode().value()
@@ -100,6 +106,7 @@ public class NotificadorEmail implements INotificador {
           e
       );
     }
+
   }
 
   private record BrevoSender(

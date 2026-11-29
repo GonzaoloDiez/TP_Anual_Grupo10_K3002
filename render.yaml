@@ -13,9 +13,8 @@ services:
     plan: free
     # Usar la misma región que la base (si cambiás una, cambiá la otra)
     region: oregon
+    healthCheckPath: /actuator/health/liveness
     envVars:
-      - key: SPRING_PROFILES_ACTIVE
-        value: prod
       - key: DB_HOST
         fromDatabase:
           name: notificaciones-db

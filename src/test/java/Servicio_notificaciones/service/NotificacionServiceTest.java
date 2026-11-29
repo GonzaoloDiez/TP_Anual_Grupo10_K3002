@@ -22,6 +22,7 @@ import Servicio_notificaciones.strategy.INotificador;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -39,6 +40,7 @@ class NotificacionServiceTest {
   private INotificador notificadorSms;
   private INotificador notificadorWhatsapp;
   private NotificacionService service;
+  private SimpleMeterRegistry meterRegistry;
 
   @BeforeEach
   void setUp() {
@@ -61,10 +63,12 @@ class NotificacionServiceTest {
     notificadorWhatsapp = mock(INotificador.class);
     Mockito.when(notificadorWhatsapp.medio()).thenReturn(MedioNotificacion.WHATSAPP);
 
+    meterRegistry = new SimpleMeterRegistry();
     service = new NotificacionService(
         repository,
         destinatarioRepository,
-        List.of(notificadorEmail, notificadorSms, notificadorWhatsapp)
+        List.of(notificadorEmail, notificadorSms, notificadorWhatsapp),
+        meterRegistry
     );
   }
 
@@ -131,7 +135,8 @@ class NotificacionServiceTest {
 
   @Test
   void enviar_sinCanalRegistradoParaElMedio_marcaLaNotificacionComoFallida() {
-    NotificacionService serviceSinCanales = new NotificacionService(repository, destinatarioRepository, List.of());
+    NotificacionService serviceSinCanales = new NotificacionService(
+        repository, destinatarioRepository, List.of(), new SimpleMeterRegistry());
 
     Notificacion resultado = serviceSinCanales.enviar(requestSms("+541155555555"));
 
@@ -168,6 +173,19 @@ class NotificacionServiceTest {
 
     assertThat(resultado.getDestinatario()).isSameAs(existente);
     verify(destinatarioRepository, times(0)).save(any(Destinatario.class));
+  }
+
+  @Test
+  void enviar_conFallaDelProveedor_registraLaMetricaConResultadoError() {
+    doThrow(new IllegalStateException("proveedor caido"))
+        .when(notificadorEmail).enviar(any(Notificacion.class));
+
+    service.enviar(requestEmail("ana@mail.com"));
+
+    long errores = meterRegistry.get("notificaciones.envio.duracion")
+        .tag("medio", "EMAIL").tag("resultado", "error")
+        .timer().count();
+    assertThat(errores).isEqualTo(1);
   }
 
 }
