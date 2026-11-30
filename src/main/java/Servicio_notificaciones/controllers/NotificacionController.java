@@ -34,6 +34,14 @@ public class NotificacionController {
                 NotificacionResponse.from(notificacionService.enviar(request))
         );
     }
+    @PostMapping("/testOpenEnvio")
+    public ResponseEntity<NotificacionResponse> testOpenEnvio(
+            @Valid @RequestBody NotificacionRequestDTO request
+    ) {
+        return ResponseEntity.ok(
+                NotificacionResponse.from(notificacionService.enviar(request))
+        );
+    }
     @GetMapping("tests/{pos}")
     public ResponseEntity<NotificacionResponse> obtenerPorId(@PathVariable int pos) {
         return ResponseEntity.ok(

@@ -24,10 +24,9 @@ public class SecurityConfig {
         http
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/error").permitAll()
+                        .requestMatchers("/error","testOpenEnvio").permitAll()
                         // health (incluye /liveness y /readiness), info y prometheus sin token.
-                        // prometheus solo existe en el perfil "metrics" (puerto 9091 interno);
-                        // en prod no esta expuesto, asi que responde 404.
+                        // endpoint request solo para ruta actuator
                         .requestMatchers(EndpointRequest.to("health", "info", "prometheus")).permitAll()
                         .anyRequest().authenticated() // Exige token para cualquier otro endpoint
                 )

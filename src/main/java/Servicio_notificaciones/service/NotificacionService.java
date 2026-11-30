@@ -29,16 +29,17 @@ public class NotificacionService {
   private final NotificacionRepository repository;
   private final DestinatarioRepository destinatarioRepository;
   private final Map<MedioNotificacion, INotificador> canales;
-  private final MeterRegistry meterRegistry;   // NUEVO
+  private final MeterRegistry meterRegistry;
 
   public NotificacionService(
       NotificacionRepository repository,
       DestinatarioRepository destinatarioRepository,
       List<INotificador> canales,
-      MeterRegistry meterRegistry              // NUEVO
+      MeterRegistry meterRegistry
   ) {
     this.repository = repository;
     this.destinatarioRepository = destinatarioRepository;
+    //busca los component
     this.canales = canales.stream()
         .collect(Collectors.toMap(INotificador::medio, Function.identity()));
     this.meterRegistry = meterRegistry;
@@ -63,7 +64,7 @@ public class NotificacionService {
 
     repository.save(notificacion);
 
-    // NUEVO: el Timer mide la duracion del envio al proveedor (Brevo/Twilio) y, por ser un Timer,
+    // el Timer mide la duracion del envio al proveedor (Brevo/Twilio) y, por ser un Timer,
     // tambien cuenta cuantos envios hubo, separados por medio y resultado (ok | error).
     Timer.Sample muestra = Timer.start(meterRegistry);
     String resultado = "ok";
