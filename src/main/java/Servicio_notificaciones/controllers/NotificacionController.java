@@ -46,7 +46,7 @@ public class NotificacionController {
         );
     }
     @GetMapping("/testsMuerte")
-    public ResponseEntity<String> morte() {
+    public ResponseEntity<String> mortis() {
 
         CompletableFuture.runAsync(() -> {
             try {
