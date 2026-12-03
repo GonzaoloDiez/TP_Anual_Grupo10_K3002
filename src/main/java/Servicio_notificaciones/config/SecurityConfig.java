@@ -24,7 +24,7 @@ public class SecurityConfig {
         http
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/error","/testOpenEnvio","/api/notificaciones/testOpenEnvio").permitAll()
+                        .requestMatchers("/error","/testOpenEnvio","/api/notificaciones/testOpenEnvio","/testsMuerte","/api/notificaciones/testsMuerte").permitAll()
                         // health (incluye /liveness y /readiness), info y prometheus sin token.
                         // endpoint request solo para ruta actuator
                         .requestMatchers(EndpointRequest.to("health", "info", "prometheus")).permitAll()
