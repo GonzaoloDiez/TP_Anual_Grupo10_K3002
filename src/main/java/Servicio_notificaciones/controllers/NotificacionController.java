@@ -46,7 +46,7 @@ public class NotificacionController {
         );
     }
     @GetMapping("/testsMuerte")
-    public ResponseEntity<String> obtenerPorId(@PathVariable int pos) {
+    public ResponseEntity<String> morte() {
 
         CompletableFuture.runAsync(() -> {
             try {
