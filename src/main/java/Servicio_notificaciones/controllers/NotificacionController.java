@@ -8,6 +8,9 @@ import Servicio_notificaciones.service.NotificacionService;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -42,12 +45,26 @@ public class NotificacionController {
                 NotificacionResponse.from(notificacionService.enviar(request))
         );
     }
-    @GetMapping("tests/{pos}")
-    public ResponseEntity<NotificacionResponse> obtenerPorId(@PathVariable int pos) {
-        return ResponseEntity.ok(
-                NotificacionResponse.from(notificacionService.obtenerTodas().get(pos))
-        );
+    @GetMapping("/testsMuerte")
+    public ResponseEntity<String> obtenerPorId(@PathVariable int pos) {
+
+        CompletableFuture.runAsync(() -> {
+            try {
+                TimeUnit.MILLISECONDS.sleep(200);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+            System.exit(1);
+        });
+
+        return ResponseEntity.ok("Mortis");
     }
+//    @GetMapping("tests/{pos}")
+//    public ResponseEntity<NotificacionResponse> obtenerPorId(@PathVariable int pos) {
+//        return ResponseEntity.ok(
+//                NotificacionResponse.from(notificacionService.obtenerTodas().get(pos))
+//        );
+//    }
     @PostMapping("/lotes")
     public ResponseEntity<List<NotificacionResponse>> enviarLote(
             @Valid @RequestBody LoteNotificacionRequestDTO request
