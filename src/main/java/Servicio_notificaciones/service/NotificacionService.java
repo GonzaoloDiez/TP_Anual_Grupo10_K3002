@@ -49,12 +49,17 @@ public class NotificacionService {
     validarContacto(notificacionRequest);
 
     DestinatarioRequestDTO dto = notificacionRequest.getDestinatario();
+    boolean[] esNuevo = {false};
     Destinatario destinatario = destinatarioRepository
-        .findFirstByNombreAndEmailAndTelefonoAndWhatsapp(
-            dto.getNombre(), dto.getEmail(), dto.getTelefono(), dto.getWhatsapp())
-        .orElseGet(() -> destinatarioRepository.save(
-            new Destinatario(dto.getNombre(), dto.getEmail(), dto.getTelefono(), dto.getWhatsapp())));
-
+          .findFirstByNombreAndEmailAndTelefonoAndWhatsapp(
+                  dto.getNombre(), dto.getEmail(), dto.getTelefono(), dto.getWhatsapp())
+          .orElseGet(() -> {
+              esNuevo[0] = true;
+              return destinatarioRepository.save(
+                      new Destinatario(dto.getNombre(), dto.getEmail(), dto.getTelefono(), dto.getWhatsapp()));
+          });
+    log.info("[ENVIAR] destinatario {} (id={}) para medio={}",
+          esNuevo[0] ? "creado" : "reutilizado", destinatario.getId(), notificacionRequest.getMedioNotificacion());
     Notificacion notificacion = new Notificacion(
         destinatario,
         notificacionRequest.getMedioNotificacion(),
@@ -131,9 +136,10 @@ public class NotificacionService {
           && !request.getDestinatario().getWhatsapp().isBlank();
     };
 
-    if (!contactoValido) {
-      throw new IllegalArgumentException("El destinatario no posee dato de contacto válido para el medio " + medio);
-    }
+      if (!contactoValido) {
+          log.warn("[VALIDACION] Rechazada: destinatario sin dato de contacto para medio={}", medio);
+          throw new IllegalArgumentException("El destinatario no posee dato de contacto válido para el medio " + medio);
+      }
   }
 
 }
