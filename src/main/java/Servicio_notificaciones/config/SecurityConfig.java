@@ -32,7 +32,6 @@ public class SecurityConfig {
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()))
                 // Despues de BearerTokenAuthenticationFilter: ya se conoce al llamador (sub del JWT).
-                // Se crea con "new" (no es un @Bean) para que Spring no lo registre dos veces.
                 .addFilterAfter(new RateLimitFilter(registry, escritura, lote, lectura),
                         BearerTokenAuthenticationFilter.class);
 
