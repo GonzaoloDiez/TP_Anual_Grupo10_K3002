@@ -96,7 +96,6 @@
         </dependency>
 
 
-        <!-- ===== ENTREGA 7: observabilidad y rate limiting ===== -->
         <!-- Actuator + métricas Prometheus -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -107,7 +106,7 @@
             <artifactId>micrometer-registry-prometheus</artifactId>
         </dependency>
 
-        <!-- Trazas distribuidas (traceId/spanId + export a Zipkin) -->
+        <!-- Trazas distribuidas (traceId/spanId + export) -->
         <dependency>
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-tracing-bridge-otel</artifactId>
@@ -117,8 +116,10 @@
             <artifactId>loki-logback-appender</artifactId>
             <version>1.5.1</version>
         </dependency>
-
-        <!-- Rate limiting (esta SI necesita version explicita) -->
+        <dependency>
+            <groupId>io.opentelemetry</groupId>
+            <artifactId>opentelemetry-exporter-otlp</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.bucket4j</groupId>
             <artifactId>bucket4j-core</artifactId>
