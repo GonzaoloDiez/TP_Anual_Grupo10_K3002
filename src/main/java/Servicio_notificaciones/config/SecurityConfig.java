@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.actuate.autoconfigure.security.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
@@ -25,6 +26,7 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/error","/testOpenEnvio","/api/notificaciones/testOpenEnvio","/testsMuerte","/api/notificaciones/testsMuerte").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/notificaciones").permitAll()
                         // health (incluye /liveness y /readiness), info y prometheus sin token.
                         // endpoint request solo para ruta actuator
                         .requestMatchers(EndpointRequest.to("health", "info", "prometheus")).permitAll()

@@ -11,11 +11,16 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -24,19 +29,38 @@ import org.springframework.web.bind.annotation.RestController;
 public class NotificacionController {
 
     private final NotificacionService notificacionService;
+    private final String internalSecretConfig;
 
-    public NotificacionController(NotificacionService notificacionService) {
+    public NotificacionController(
+            NotificacionService notificacionService,
+            @Value("${notifications.internal-secret:${NOTIFICATIONS_INTERNAL_SECRET:}}") String internalSecretConfig
+    ) {
         this.notificacionService = notificacionService;
+        this.internalSecretConfig = internalSecretConfig;
     }
 
     @PostMapping
-    public ResponseEntity<NotificacionResponse> enviar(
+    public ResponseEntity<?> enviar(
+            Authentication authentication,
+            @RequestHeader(value = "X-Internal-Secret", required = false) String internalSecret,
             @Valid @RequestBody NotificacionRequestDTO request
     ) {
+        boolean esUsuarioAutenticado = authentication != null
+                && authentication.isAuthenticated()
+                && !(authentication instanceof AnonymousAuthenticationToken);
+        boolean esColaInternaValida = internalSecretConfig != null
+                && !internalSecretConfig.isBlank()
+                && internalSecretConfig.equals(internalSecret);
+
+        if (!esUsuarioAutenticado && !esColaInternaValida) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Acceso no autorizado");
+        }
+
         return ResponseEntity.ok(
                 NotificacionResponse.from(notificacionService.enviar(request))
         );
     }
+
     @PostMapping("/testOpenEnvio")
     public ResponseEntity<NotificacionResponse> testOpenEnvio(
             @Valid @RequestBody NotificacionRequestDTO request
@@ -45,6 +69,7 @@ public class NotificacionController {
                 NotificacionResponse.from(notificacionService.enviar(request))
         );
     }
+
     @GetMapping("/testsMuerte")
     public ResponseEntity<String> mortis() {
 
@@ -59,12 +84,14 @@ public class NotificacionController {
 
         return ResponseEntity.ok("Mortis");
     }
+
 //    @GetMapping("tests/{pos}")
 //    public ResponseEntity<NotificacionResponse> obtenerPorId(@PathVariable int pos) {
 //        return ResponseEntity.ok(
 //                NotificacionResponse.from(notificacionService.obtenerTodas().get(pos))
 //        );
 //    }
+
     @PostMapping("/lotes")
     public ResponseEntity<List<NotificacionResponse>> enviarLote(
             @Valid @RequestBody LoteNotificacionRequestDTO request
@@ -76,6 +103,7 @@ public class NotificacionController {
 
         return ResponseEntity.ok(response);
     }
+
     @GetMapping("/tests")
     public ResponseEntity<List<Notificacion>> obtenerTodasTests() {
         List<Notificacion> response = notificacionService.obtenerTodas()
@@ -83,6 +111,7 @@ public class NotificacionController {
 
         return ResponseEntity.ok(response);
     }
+
     @GetMapping
     public ResponseEntity<List<NotificacionResponse>> obtenerTodas() {
         List<NotificacionResponse> response = notificacionService.obtenerTodas()
