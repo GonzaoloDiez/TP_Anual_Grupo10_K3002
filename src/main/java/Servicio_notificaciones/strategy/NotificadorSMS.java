@@ -1,3 +1,4 @@
+
 package Servicio_notificaciones.strategy;
 
 import Servicio_notificaciones.dominio.MedioNotificacion;
@@ -15,7 +16,7 @@ import java.time.Duration;
 import java.util.List;
 
 @Component
-public class NotificadorSMS implements INotificador{
+public class NotificadorSMS implements INotificador {
 
   private final RestTemplate restTemplate;
   private final String apiUrl;
@@ -23,12 +24,17 @@ public class NotificadorSMS implements INotificador{
   private final String authToken;
   private final String numeroRemitente;
 
+  private final boolean trialMode;
+  private final String smsTemplate;
+
   public NotificadorSMS(
       RestTemplateBuilder restTemplateBuilder,
       @Value("${twilio.sms.url}") String apiUrl,
       @Value("${twilio.account-sid}") String accountSid,
       @Value("${twilio.auth-token}") String authToken,
-      @Value("${twilio.phone-number}") String numeroRemitente
+      @Value("${twilio.phone-number}") String numeroRemitente,
+      @Value("${twilio.trial-mode}") boolean trialMode,
+      @Value("${twilio.sms.template}") String smsTemplate
   ) {
     this.restTemplate = restTemplateBuilder
         .setConnectTimeout(Duration.ofSeconds(5))
@@ -39,6 +45,8 @@ public class NotificadorSMS implements INotificador{
     this.accountSid = accountSid;
     this.authToken = authToken;
     this.numeroRemitente = numeroRemitente;
+    this.trialMode = trialMode;
+    this.smsTemplate = smsTemplate;
   }
 
   @Override
@@ -48,6 +56,7 @@ public class NotificadorSMS implements INotificador{
 
   @Override
   public void enviar(Notificacion notificacion) {
+
     String telefonoDestinatario =
         notificacion.getDestinatario().getTelefono();
 
@@ -55,9 +64,11 @@ public class NotificadorSMS implements INotificador{
     validarConfiguracion();
 
     HttpHeaders headers = new HttpHeaders();
+
     headers.setContentType(
         MediaType.APPLICATION_FORM_URLENCODED
     );
+
     headers.setAccept(List.of(MediaType.APPLICATION_JSON));
     headers.setBasicAuth(accountSid, authToken);
 
@@ -66,10 +77,17 @@ public class NotificadorSMS implements INotificador{
 
     body.add("To", telefonoDestinatario);
     body.add("From", numeroRemitente);
-    body.add("Body", notificacion.getCuerpo());
+
+    // Trial: Twilio exige una plantilla predefinida.
+    // Producción: se utiliza el mensaje de DonaTrack.
+    if (trialMode) {
+      body.add("Body", smsTemplate);
+    } else {
+      body.add("Body", notificacion.getCuerpo());
+    }
 
     HttpEntity<MultiValueMap<String, String>> request =
-        new HttpEntity<MultiValueMap<String, String>>(body, headers);
+        new HttpEntity<>(body, headers);
 
     try {
       ResponseEntity<String> response =
@@ -92,7 +110,7 @@ public class NotificadorSMS implements INotificador{
       throw new IllegalStateException(
           "Twilio rechazó el SMS. HTTP "
               + e.getStatusCode().value()
-              + ": "
+              + " - Detalle: "
               + e.getResponseBodyAsString(),
           e
       );
@@ -100,8 +118,10 @@ public class NotificadorSMS implements INotificador{
   }
 
   private void validarTelefono(String telefono) {
+
     if (telefono == null ||
         !telefono.matches("^\\+[1-9]\\d{7,14}$")) {
+
       throw new IllegalArgumentException(
           "El teléfono debe tener formato internacional E.164. "
               + "Ejemplo: +5491123456789"
@@ -110,6 +130,7 @@ public class NotificadorSMS implements INotificador{
   }
 
   private void validarConfiguracion() {
+
     if (accountSid == null || accountSid.isBlank()) {
       throw new IllegalStateException(
           "No se configuró TWILIO_ACCOUNT_SID"
@@ -122,28 +143,16 @@ public class NotificadorSMS implements INotificador{
       );
     }
 
-    if (numeroRemitente == null ||
-        numeroRemitente.isBlank()) {
+    if (numeroRemitente == null || numeroRemitente.isBlank()) {
       throw new IllegalStateException(
           "No se configuró TWILIO_PHONE_NUMBER"
       );
     }
-  }
-/*
-  @Override
-  public MedioNotificacion medio(){
-    return MedioNotificacion.SMS;
-  }
 
-  @Override
-  public void enviar(Notificacion notificacion){
-    System.out.println(
-        "[SIMULACION SMS] Para: " +
-            notificacion.getDestinatario().getTelefono() +
-            " | Mensaje: " +
-            notificacion.getCuerpo()
-    );
+    if (trialMode && (smsTemplate == null || smsTemplate.isBlank())) {
+      throw new IllegalStateException(
+          "No se configuró TWILIO_SMS_TEMPLATE"
+      );
+    }
   }
-
-*/
 }

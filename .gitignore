@@ -8,3 +8,8 @@ Servicio-Notificaciones/s*
 # Secretos: nunca subir
 .env
 .idea/
+
+# Variables de entorno y credenciales
+.env
+.env.*
+!.env.example
